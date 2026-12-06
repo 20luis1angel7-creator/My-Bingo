@@ -35,8 +35,31 @@ export const lines = [
   [4, 8, 12, 16, 20],
 ];
 
-export type WinMode = "corners" | "full" | "straight" | "diagonal";
+export const WIN_MODE_OPTIONS = [
+  ["straight", "Línea horizontal o vertical"],
+  ["diagonal", "Diagonal"],
+  ["corners", "Cuatro esquinas"],
+  ["full", "Cartón lleno"],
+] as const;
+export type WinMode = (typeof WIN_MODE_OPTIONS)[number][0];
 export const DEFAULT_WIN_MODES: WinMode[] = ["straight", "diagonal"];
+
+export function normalizeWinModes(modes: WinMode[]): WinMode[] {
+  return modes.includes("full") ? ["full"] : [...new Set(modes)];
+}
+
+export function selectWinMode(
+  modes: WinMode[],
+  mode: WinMode,
+  checked: boolean,
+): WinMode[] {
+  if (!checked)
+    return normalizeWinModes(modes.filter((value) => value !== mode));
+  return normalizeWinModes([
+    ...modes.filter((value) => value !== "full"),
+    mode,
+  ]);
+}
 
 export function winningCells(game: Game, modes?: WinMode[]): number[] {
   const patterns = modes
@@ -142,7 +165,7 @@ export function restoreCollection(value: unknown): CardCollection | null {
       collection.winModes !== undefined &&
       (!Array.isArray(collection.winModes) ||
         collection.winModes.some(
-          (mode) => !["corners", "full", "straight", "diagonal"].includes(mode),
+          (mode) => !WIN_MODE_OPTIONS.some(([value]) => value === mode),
         ))
     )
       return null;

@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef } from "react";
+import { memo, useEffect, useReducer, useRef } from "react";
 import { Trophy, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -7,50 +7,73 @@ import {
   type CardCollection,
 } from "../engine";
 
-export function BingoCelebration({
+const DISPLAY_DURATION_MS = 2000;
+
+type WinSnapshot = {
+  modes: CardCollection["winModes"];
+  cards: Map<
+    string,
+    {
+      game: CardCollection["cards"][number]["game"];
+      cells: number[];
+    }
+  >;
+};
+
+export const BingoCelebration = memo(function BingoCelebration({
   collection,
 }: {
   collection: CardCollection;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const previous = useRef<Map<string, number[]> | null>(null);
+  const previous = useRef<WinSnapshot | null>(null);
   const [announcement, announce] = useReducer(
-    (_state: string[], labels: string[]) => labels,
-    [],
+    (_state: string[] | null, labels: string[] | null) => labels,
+    null,
   );
 
   useEffect(() => {
     const modes = collection.winModes ?? DEFAULT_WIN_MODES;
-    const current = new Map(
-      collection.cards.map(({ id, game }) => [id, winningCells(game, modes)]),
-    );
     const before = previous.current;
-    previous.current = current;
-    // Saved winners establish the baseline; celebrate newly completed wins.
-    if (!before) return;
-    const labels = collection.cards.flatMap(({ id }, index) => {
-      const cells = current.get(id)!;
-      const old = before.get(id) ?? [];
-      return cells.some((cell) => !old.includes(cell))
-        ? [`Cartón ${index + 1}`]
-        : [];
+    const cards: WinSnapshot["cards"] = new Map();
+    const labels: string[] = [];
+    collection.cards.forEach(({ id, game }, index) => {
+      const old = before?.cards.get(id);
+      // Reuse results for unchanged cards, even when another card is marked.
+      if (old?.game === game && before?.modes === modes) {
+        cards.set(id, old);
+        return;
+      }
+      const cells = game.marked.length < 4 ? [] : winningCells(game, modes);
+      cards.set(id, { game, cells });
+      // Saved winners establish the baseline without reopening the notice.
+      if (before && cells.some((cell) => !old?.cells.includes(cell))) {
+        labels.push(`Cartón ${index + 1}`);
+      }
     });
+    previous.current = { modes, cards };
     if (labels.length) announce(labels);
   }, [collection]);
 
   useEffect(() => {
-    if (!announcement.length) {
+    if (!announcement) {
       dialog.current?.close();
       return;
     }
     const modal = dialog.current;
     if (modal && !modal.open) modal.showModal();
-    const timeout = window.setTimeout(() => announce([]), 2000);
-    return () => {
-      window.clearTimeout(timeout);
-      modal?.close();
-    };
+    const timeout = window.setTimeout(
+      () => announce(null),
+      DISPLAY_DURATION_MS,
+    );
+    // A new win resets the timer without closing and reopening the dialog.
+    return () => window.clearTimeout(timeout);
   }, [announcement]);
+
+  useEffect(() => {
+    const modal = dialog.current;
+    return () => modal?.close();
+  }, []);
 
   return (
     <dialog
@@ -60,7 +83,7 @@ export function BingoCelebration({
       className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border-2 border-amber-400 bg-background p-8 text-center text-foreground shadow-2xl backdrop:bg-black/50"
       onCancel={(event) => {
         event.preventDefault();
-        announce([]);
+        announce(null);
       }}
     >
       <Button
@@ -70,7 +93,7 @@ export function BingoCelebration({
         className="absolute right-3 top-3 size-10"
         aria-label="Cerrar aviso de bingo"
         autoFocus
-        onClick={() => announce([])}
+        onClick={() => announce(null)}
       >
         <X aria-hidden="true" />
       </Button>
@@ -85,8 +108,8 @@ export function BingoCelebration({
         ¡BINGO!
       </h2>
       <p id="bingo-celebration-cards" className="mt-4 text-lg font-semibold">
-        {announcement.join(" · ")}
+        {announcement?.join(" · ")}
       </p>
     </dialog>
   );
-}
+});

@@ -7,7 +7,47 @@ import {
   isGame,
   lines,
   restoreGame,
+  normalizeWinModes,
+  selectWinMode,
 } from "../.test-build/engine.js";
+
+test("full card selection excludes other modes and other selections replace full card", () => {
+  const original = ["straight", "diagonal", "corners"];
+  const full = selectWinMode(original, "full", true);
+  assert.deepEqual(full, ["full"]);
+  assert.deepEqual(original, ["straight", "diagonal", "corners"]);
+  for (const mode of original) {
+    assert.deepEqual(selectWinMode(full, mode, true), [mode]);
+  }
+  assert.deepEqual(selectWinMode(full, "full", false), []);
+  assert.deepEqual(selectWinMode(["straight"], "diagonal", true), [
+    "straight",
+    "diagonal",
+  ]);
+  assert.deepEqual(selectWinMode(original, "diagonal", false), [
+    "straight",
+    "corners",
+  ]);
+  assert.deepEqual(selectWinMode(["straight"], "straight", true), ["straight"]);
+});
+
+test("saved mixed winning modes are normalized without re-enabling disabled modes", () => {
+  assert.deepEqual(normalizeWinModes(["straight", "full", "diagonal"]), [
+    "full",
+  ]);
+  assert.deepEqual(normalizeWinModes([]), []);
+  assert.deepEqual(normalizeWinModes(["corners", "corners"]), ["corners"]);
+  const game = createGame();
+  const row = { ...game, marked: game.card.slice(0, 5) };
+  assert.deepEqual(
+    winningCells(row, selectWinMode(["straight"], "full", true)),
+    [],
+  );
+  assert.equal(
+    winningCells(row, selectWinMode(["full"], "straight", true)).length,
+    5,
+  );
+});
 
 test("selected win modes detect corners and full cards independently", () => {
   const game = createGame();

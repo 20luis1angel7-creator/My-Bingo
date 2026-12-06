@@ -4,6 +4,8 @@ import { useEffect, useReducer } from "react";
 import {
   createGame,
   DEFAULT_WIN_MODES,
+  normalizeWinModes,
+  selectWinMode,
   addCard,
   removeCard,
   toggleCardNumber,
@@ -31,7 +33,7 @@ type Action =
   | { type: "add"; game: Game; id: string }
   | { type: "remove"; id: string }
   | { type: "clear-marks" }
-  | { type: "win-modes"; modes: WinMode[] }
+  | { type: "win-mode"; mode: WinMode; checked: boolean }
   | { type: "toggle-all"; number: number }
   | { type: "notice"; notice: string }
   | { type: "toggle"; id: string; number: number };
@@ -40,12 +42,16 @@ function reducer(state: State, action: Action): State {
   if (action.type === "load")
     return { collection: action.collection, notice: action.notice };
   if (!state.collection) return state;
-  if (action.type === "win-modes")
+  if (action.type === "win-mode")
     return {
       ...state,
       collection: {
         ...state.collection,
-        winModes: action.modes,
+        winModes: selectWinMode(
+          state.collection.winModes ?? DEFAULT_WIN_MODES,
+          action.mode,
+          action.checked,
+        ),
         winModesVersion: 1,
       },
     };
@@ -102,15 +108,15 @@ export function useBingo(storageKey = STORAGE_KEY) {
       notice =
         "No pudimos recuperar tus cartones. Puedes añadirlos para jugar.";
     }
-    if (collection.winModesVersion !== 1) {
-      collection = {
-        ...collection,
-        winModesVersion: 1,
-        winModes: [
-          ...new Set([...(collection.winModes ?? []), ...DEFAULT_WIN_MODES]),
-        ],
-      };
-    }
+    collection = {
+      ...collection,
+      winModesVersion: 1,
+      winModes: normalizeWinModes(
+        collection.winModesVersion === 1
+          ? (collection.winModes ?? DEFAULT_WIN_MODES)
+          : [...(collection.winModes ?? []), ...DEFAULT_WIN_MODES],
+      ),
+    };
     dispatch({ type: "load", collection, notice });
   }, [storageKey]);
 
@@ -136,6 +142,7 @@ export function useBingo(storageKey = STORAGE_KEY) {
     remove: (id: string) => dispatch({ type: "remove", id }),
     toggleAll: (number: number) => dispatch({ type: "toggle-all", number }),
     clearMarks: () => dispatch({ type: "clear-marks" }),
-    setWinModes: (modes: WinMode[]) => dispatch({ type: "win-modes", modes }),
+    selectWinMode: (mode: WinMode, checked: boolean) =>
+      dispatch({ type: "win-mode", mode, checked }),
   };
 }

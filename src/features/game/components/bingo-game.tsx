@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ChevronDown, Plus, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useBingo } from "../use-bingo";
-import { DEFAULT_WIN_MODES, winningCells } from "../engine";
+import { DEFAULT_WIN_MODES, WIN_MODE_OPTIONS, winningCells } from "../engine";
 import { PlayingCard } from "./playing-card";
 import { ManualCard } from "./manual-card";
 import { NumberBoard } from "./number-board";
@@ -20,7 +20,7 @@ export function BingoGame({ storageKey }: { storageKey?: string }) {
     remove,
     clearMarks,
     toggleAll,
-    setWinModes,
+    selectWinMode,
   } = useBingo(storageKey);
   const [manual, setManual] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -148,14 +148,7 @@ export function BingoGame({ storageKey }: { storageKey?: string }) {
                 Opciones para ganar
               </legend>
               <div className="flex flex-col gap-3">
-                {(
-                  [
-                    ["straight", "Línea horizontal o vertical"],
-                    ["diagonal", "Diagonal"],
-                    ["corners", "Cuatro esquinas"],
-                    ["full", "Cartón lleno"],
-                  ] as const
-                ).map(([mode, label]) => (
+                {WIN_MODE_OPTIONS.map(([mode, label]) => (
                   <label
                     key={mode}
                     className="flex cursor-pointer items-center gap-2"
@@ -165,11 +158,7 @@ export function BingoGame({ storageKey }: { storageKey?: string }) {
                       className="size-4 accent-emerald-600"
                       checked={winModes.includes(mode)}
                       onChange={(event) =>
-                        setWinModes(
-                          event.target.checked
-                            ? [...winModes, mode]
-                            : winModes.filter((value) => value !== mode),
-                        )
+                        selectWinMode(mode, event.target.checked)
                       }
                     />
                     {label}
