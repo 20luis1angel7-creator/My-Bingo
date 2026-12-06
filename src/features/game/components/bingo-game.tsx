@@ -9,6 +9,7 @@ import { PlayingCard } from "./playing-card";
 import { ManualCard } from "./manual-card";
 import { NumberBoard } from "./number-board";
 import { CardScanner } from "./card-scanner";
+import { BingoCelebration } from "./bingo-celebration";
 
 export function BingoGame({ storageKey }: { storageKey?: string }) {
   const {
@@ -34,6 +35,7 @@ export function BingoGame({ storageKey }: { storageKey?: string }) {
   const winModes = collection.winModes ?? DEFAULT_WIN_MODES;
   return (
     <div>
+      <BingoCelebration collection={collection} />
       {notice && (
         <p
           role="status"
