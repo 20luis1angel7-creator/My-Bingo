@@ -9,9 +9,11 @@ export function PlayingCard({
   onRemove,
   id,
   label,
+  readOnly = false,
 }: {
   id: string;
   label: string;
+  readOnly?: boolean;
   onRemove: () => void;
   game: Game;
   winners: number[];
@@ -20,7 +22,7 @@ export function PlayingCard({
   return (
     <section
       aria-labelledby={`card-title-${id}`}
-      className="w-[280px] max-w-full rounded-2xl border bg-white p-3 shadow-sm"
+      className="w-[280px] max-w-full rounded-2xl border bg-card p-3 shadow-sm"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
         <h2 id={`card-title-${id}`} className="text-sm font-bold">
@@ -31,7 +33,7 @@ export function PlayingCard({
           onClick={onRemove}
           aria-label={`Eliminar ${label.toLowerCase()}`}
           title={`Eliminar ${label.toLowerCase()}`}
-          className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-primary"
+          className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-300 focus-visible:outline-2 focus-visible:outline-primary"
         >
           <Trash2 aria-hidden="true" className="size-4" />
         </button>
@@ -44,7 +46,7 @@ export function PlayingCard({
         {LETTERS.map((letter) => (
           <div
             key={letter}
-            className="flex h-8 items-center justify-center rounded-lg bg-primary text-sm font-extrabold text-white"
+            className="flex h-8 items-center justify-center rounded-lg bg-primary text-sm font-extrabold text-primary-foreground"
             aria-hidden="true"
           >
             {letter}
@@ -55,7 +57,7 @@ export function PlayingCard({
           return (
             <button
               type="button"
-              disabled={number === null}
+              disabled={readOnly || number === null}
               aria-pressed={marked}
               onClick={() => {
                 if (number !== null) onToggle(number);
@@ -70,7 +72,7 @@ export function PlayingCard({
                 "relative flex aspect-square items-center justify-center rounded-lg border border-transparent bg-muted/60 text-lg font-bold",
                 marked && "border-primary/30 bg-primary/15 text-primary",
                 winners.includes(index) &&
-                  "border-amber-400 bg-amber-100 text-amber-900",
+                  "border-amber-400 bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200",
               )}
             >
               {number === null ? (
@@ -96,7 +98,7 @@ export function PlayingCard({
         className="mt-3 text-center text-xs"
       >
         {winners.length > 0 ? (
-          <p className="flex items-center justify-center gap-1 rounded-lg bg-amber-100 p-2 font-bold text-amber-900">
+          <p className="flex items-center justify-center gap-1 rounded-lg bg-amber-100 p-2 font-bold text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
             <Trophy aria-hidden="true" className="size-4" /> ¡Bingo!
           </p>
         ) : (

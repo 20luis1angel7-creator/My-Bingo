@@ -14,7 +14,7 @@ export function ManualCard({
     <form
       id="manual-card"
       aria-label="Ingresar cartón manual"
-      className="mb-5 w-[280px] max-w-full rounded-2xl border bg-white p-3"
+      className="mb-5 w-[280px] max-w-full rounded-2xl border bg-card p-3"
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
@@ -42,7 +42,7 @@ export function ManualCard({
         {LETTERS.map((letter, col) => (
           <div
             key={letter}
-            className="flex h-8 flex-col items-center justify-center rounded-lg bg-primary text-center text-sm font-bold leading-tight text-white"
+            className="flex h-8 flex-col items-center justify-center rounded-lg bg-primary text-center text-sm font-bold leading-tight text-primary-foreground"
           >
             {letter}
             <span className="block text-[10px] font-normal">

@@ -41,7 +41,7 @@ export function Hero() {
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
           <Link
             href="/salas"
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-primary px-6 text-sm font-semibold text-white shadow-lg shadow-primary/15 hover:bg-primary/90"
+            className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/15 hover:bg-primary/90"
           >
             Comenzar <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
@@ -50,7 +50,7 @@ export function Hero() {
             size="lg"
             variant="outline"
             disabled
-            className="h-12 bg-white px-6"
+            className="h-12 bg-card px-6"
           >
             <ScanLine aria-hidden="true" /> Escanear · Próximamente
           </Button>

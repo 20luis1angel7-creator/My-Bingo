@@ -7,8 +7,74 @@ import {
   readRooms,
   restoreRooms,
   roomStorageKey,
+  createRoom,
 } from "../.test-build/rooms.js";
 import { STORAGE_KEY } from "../.test-build/engine.js";
+
+test("room modes persist while legacy rooms keep their original format", () => {
+  for (const mode of ["cards", "full"]) {
+    const room = { id: "sala-a", name: "Sala nueva", mode };
+    assert.deepEqual(restoreRooms([room]), [room]);
+  }
+  assert.equal(
+    restoreRooms([{ id: "a", name: "Invalid", mode: "unknown" }]),
+    null,
+  );
+  assert.deepEqual(restoreRooms([{ id: "a", name: "Legacy" }]), [
+    { id: "a", name: "Legacy" },
+  ]);
+});
+
+test("room creation stores isolated mode and collection, and rolls back a failed save", () => {
+  const data = new Map([[STORAGE_KEY, "existing cards"]]);
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const previousCrypto = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+  let id = 0;
+  let failRegistry = false;
+  Object.defineProperty(globalThis, "crypto", {
+    configurable: true,
+    value: { randomUUID: () => `test-${++id}` },
+  });
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: (key) => data.get(key) ?? null,
+      setItem: (key, value) => {
+        if (failRegistry && key === ROOMS_KEY) throw Error("storage failure");
+        data.set(key, value);
+      },
+      removeItem: (key) => data.delete(key),
+    },
+  });
+  try {
+    const full = createRoom(" Full game ", "full");
+    const manual = createRoom("My cards", "cards");
+    assert.equal(full.name, "Full game");
+    assert.equal(readRooms().find((room) => room.id === full.id).mode, "full");
+    assert.deepEqual(JSON.parse(data.get(roomStorageKey(full.id))), {
+      version: 3,
+      cards: [],
+      drawn: [],
+    });
+    assert.deepEqual(JSON.parse(data.get(roomStorageKey(manual.id))), {
+      version: 3,
+      cards: [],
+    });
+    assert.equal(data.get(STORAGE_KEY), "existing cards");
+    assert.throws(() => createRoom(" ", "cards"));
+    assert.throws(() => createRoom("Invalid", "unknown"));
+    failRegistry = true;
+    assert.throws(() => createRoom("Failed room", "full"));
+    assert.equal(data.has(roomStorageKey("sala-test-3")), false);
+    assert.equal(readRooms().length, 3);
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "localStorage", previous);
+    else delete globalThis.localStorage;
+    if (previousCrypto)
+      Object.defineProperty(globalThis, "crypto", previousCrypto);
+    else delete globalThis.crypto;
+  }
+});
 
 test("rooms preserve the existing storage key and isolate new collections", () => {
   assert.equal(roomStorageKey(MAIN_ROOM.id), STORAGE_KEY);

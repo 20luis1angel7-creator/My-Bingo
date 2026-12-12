@@ -34,7 +34,7 @@ export function FeaturesSection() {
   return (
     <section
       aria-labelledby="features-title"
-      className="border-y border-border/70 bg-[#f4f2ee] py-14 sm:py-16"
+      className="border-y border-border/70 bg-[#f4f2ee] dark:bg-muted/30 py-14 sm:py-16"
     >
       <div className="page-container">
         <div className="mb-8 text-center">
@@ -51,7 +51,7 @@ export function FeaturesSection() {
           {features.map(({ title, description, icon: Icon, color }) => (
             <article
               key={title}
-              className="rounded-2xl border border-border bg-white p-6"
+              className="rounded-2xl border border-border bg-card p-6"
             >
               <div
                 className={`mb-5 flex size-11 items-center justify-center rounded-xl ${color}`}

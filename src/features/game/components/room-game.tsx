@@ -36,9 +36,15 @@ export function RoomGame({ id }: { id: string }) {
         {state.room.name}
       </h1>
       <p className="mb-8 mt-3 text-muted-foreground">
-        Añade tus cartones y marca los números que escuches durante la partida.
+        {state.room.mode === "full"
+          ? "Partida completa: administra el sorteo y los cartones se marcarán automáticamente."
+          : "Añade tus cartones y marca los números que escuches durante la partida."}
       </p>
-      <BingoGame key={id} storageKey={roomStorageKey(id)} />
+      <BingoGame
+        key={id}
+        storageKey={roomStorageKey(id)}
+        fullGame={state.room.mode === "full"}
+      />
     </>
   );
 }

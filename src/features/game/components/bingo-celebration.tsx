@@ -103,7 +103,7 @@ export const BingoCelebration = memo(function BingoCelebration({
       />
       <h2
         id="bingo-celebration-title"
-        className="text-5xl font-extrabold tracking-tight text-amber-600 sm:text-6xl"
+        className="text-5xl font-extrabold tracking-tight text-amber-600 dark:text-amber-300 sm:text-6xl"
       >
         ¡BINGO!
       </h2>

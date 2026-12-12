@@ -1,13 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useReducer, useRef, useState, type FormEvent } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { ArrowRight, LayoutGrid, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { restoreCollection } from "../engine";
 import {
   MAIN_ROOM,
-  ROOMS_KEY,
   readRooms,
   deleteRoom,
   roomStorageKey,
@@ -22,7 +21,6 @@ export function Rooms() {
     (state: State, next: Partial<State>) => ({ ...state, ...next }),
     { rooms: null, error: "" },
   );
-  const [name, setName] = useState("");
   const [pendingRoom, setPendingRoom] = useState<Room | null>(null);
   const confirmation = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -69,68 +67,18 @@ export function Rooms() {
     }
   }, []);
 
-  function createRoom(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!name.trim() || !state.rooms) return;
-    try {
-      const room = {
-        id: `sala-${crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16)).join("-")}`,
-        name: name.trim(),
-      };
-      // Read the latest list so another tab's rooms are preserved.
-      const rooms = [...readRooms(), room];
-      localStorage.setItem(
-        roomStorageKey(room.id),
-        JSON.stringify({ version: 3, cards: [] }),
-      );
-      localStorage.setItem(ROOMS_KEY, JSON.stringify(rooms));
-      update({
-        rooms: rooms.map((entry) => ({
-          ...entry,
-          count:
-            entry.id === room.id
-              ? 0
-              : (state.rooms!.find((old) => old.id === entry.id)?.count ??
-                null),
-        })),
-        error: "",
-      });
-      setName("");
-    } catch {
-      update({ error: "No se pudo guardar la sala. Inténtalo de nuevo." });
-    }
-  }
-
   return (
     <div>
-      <form
-        onSubmit={createRoom}
-        className="mb-8 flex max-w-xl flex-wrap items-end gap-3"
+      <Link
+        href="/salas/crear"
+        className="mb-8 inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/80"
       >
-        <label className="min-w-0 flex-1 text-sm font-medium">
-          Nombre de la nueva sala
-          <input
-            className="mt-2 block h-11 w-full rounded-lg border bg-background px-3"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            maxLength={60}
-            placeholder="Por ejemplo: Bingo del domingo"
-            required
-            disabled={!state.rooms}
-          />
-        </label>
-        <Button
-          type="submit"
-          className="h-11"
-          disabled={!state.rooms || !name.trim()}
-        >
-          <Plus aria-hidden="true" /> Crear sala
-        </Button>
-      </form>
+        <Plus aria-hidden="true" className="size-4" /> Crear sala
+      </Link>
       {state.error && (
         <p
           role="alert"
-          className="mb-5 rounded-xl bg-amber-100 p-4 text-sm text-amber-950"
+          className="mb-5 rounded-xl bg-amber-100 p-4 text-sm text-amber-950 dark:bg-amber-950/60 dark:text-amber-200"
         >
           {state.error}
         </p>
@@ -140,7 +88,7 @@ export function Rooms() {
         {state.rooms?.map((room) => (
           <article
             key={room.id}
-            className="group rounded-2xl border bg-white p-6 shadow-sm transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
+            className="group rounded-2xl border bg-card p-6 shadow-sm transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
           >
             <div className="mb-5 flex items-center justify-between gap-3">
               <LayoutGrid
@@ -151,7 +99,7 @@ export function Rooms() {
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-9 text-muted-foreground hover:bg-red-50 hover:text-red-600"
+                className="size-9 text-muted-foreground hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-300"
                 aria-label={`Eliminar sala: ${room.name}`}
                 title="Eliminar sala"
                 onClick={() => setPendingRoom(room)}
@@ -164,6 +112,9 @@ export function Rooms() {
               className="block rounded-lg focus-visible:outline-2 focus-visible:outline-primary"
             >
               <h2 className="break-words text-xl font-bold">{room.name}</h2>
+              <p className="mt-2 text-xs font-semibold text-primary">
+                {room.mode === "full" ? "Partida completa" : "Solo cartones"}
+              </p>
               <p className="mt-2 text-sm text-muted-foreground">
                 {room.count === null
                   ? "Lista para jugar"

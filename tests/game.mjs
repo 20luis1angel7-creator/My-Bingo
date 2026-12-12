@@ -9,7 +9,50 @@ import {
   restoreGame,
   normalizeWinModes,
   selectWinMode,
+  drawNextNumber,
+  applyDrawnNumbers,
 } from "../.test-build/engine.js";
+
+test("complete games draw all 75 numbers exactly once, automatically mark cards and restore progress", () => {
+  const game = createGame();
+  let collection = { version: 3, cards: [{ id: "a", game }], drawn: [] };
+  for (let i = 0; i < 75; i++) {
+    collection = drawNextNumber(collection, (i % 10) / 10);
+    assert.equal(collection.drawn.length, i + 1);
+    assert.equal(new Set(collection.drawn).size, i + 1);
+    assert.ok(collection.drawn.every((n) => n >= 1 && n <= 75));
+    assert.deepEqual(
+      collection.cards[0].game.marked,
+      game.card.filter((n) => n !== null && collection.drawn.includes(n)),
+    );
+  }
+  assert.equal(collection.cards[0].game.marked.length, 24);
+  assert.equal(winningCells(collection.cards[0].game, ["full"]).length, 25);
+  assert.equal(drawNextNumber(collection, 0.5), collection);
+  assert.deepEqual(
+    restoreCollection(JSON.parse(JSON.stringify(collection))),
+    collection,
+  );
+  const reset = applyDrawnNumbers(collection, []);
+  assert.deepEqual(reset.drawn, []);
+  assert.deepEqual(reset.cards[0].game.marked, []);
+  assert.deepEqual(reset.cards[0].game.card, game.card);
+});
+
+test("new cards join the ongoing draw and manual collections remain unchanged", () => {
+  const game = createGame();
+  const manual = { version: 3, cards: [] };
+  assert.equal(drawNextNumber(manual, 0), manual);
+  const full = { version: 3, cards: [], drawn: [game.card[0], game.card[24]] };
+  const joined = addCard(full, game, "joined");
+  assert.deepEqual(joined.cards[0].game.marked, [game.card[0], game.card[24]]);
+  assert.deepEqual(addCard(manual, game, "manual").cards[0].game, game);
+  for (const random of [NaN, -1, 1, Infinity])
+    assert.equal(drawNextNumber(full, random), full);
+  for (const drawn of [[1, 1], [0], [76], [1.5], ["1"], null]) {
+    assert.equal(restoreCollection({ version: 3, cards: [], drawn }), null);
+  }
+});
 
 test("full card selection excludes other modes and other selections replace full card", () => {
   const original = ["straight", "diagonal", "corners"];

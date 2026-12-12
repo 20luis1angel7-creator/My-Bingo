@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Brand } from "@/components/layout/brand";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { navigationItems } from "@/lib/constants/navigation";
 import { cn } from "@/lib/utils";
@@ -32,24 +33,27 @@ export function Header() {
         <Link href="/" aria-label="Bingo Web, inicio">
           <Brand />
         </Link>
-        <nav
-          aria-label="Navegación principal"
-          className="hidden items-center gap-3 md:flex"
-        >
-          {links}
-        </nav>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-11 md:hidden"
-          aria-label={open ? "Cerrar menú" : "Abrir menú"}
-          aria-expanded={open}
-          aria-controls="mobile-menu"
-          onClick={() => setOpen(!open)}
-        >
-          {open ? <X /> : <Menu />}
-        </Button>
+        <div className="flex items-center gap-2">
+          <nav
+            aria-label="Navegación principal"
+            className="hidden items-center gap-3 md:flex"
+          >
+            {links}
+          </nav>
+          <ThemeToggle />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-11 md:hidden"
+            aria-label={open ? "Cerrar menú" : "Abrir menú"}
+            aria-expanded={open}
+            aria-controls="mobile-menu"
+            onClick={() => setOpen(!open)}
+          >
+            {open ? <X /> : <Menu />}
+          </Button>
+        </div>
       </div>
       <nav
         id="mobile-menu"

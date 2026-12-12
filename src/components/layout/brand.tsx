@@ -10,7 +10,7 @@ export function Brand({ footer = false }: { footer?: boolean }) {
           footer && "size-8",
         )}
       >
-        <span className="flex size-5 items-center justify-center rounded-full bg-white text-xs font-black text-primary">
+        <span className="flex size-5 items-center justify-center rounded-full bg-card text-xs font-black text-primary">
           8
         </span>
       </span>

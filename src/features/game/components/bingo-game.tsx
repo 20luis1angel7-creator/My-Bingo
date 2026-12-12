@@ -10,8 +10,15 @@ import { ManualCard } from "./manual-card";
 import { NumberBoard } from "./number-board";
 import { CardScanner } from "./card-scanner";
 import { BingoCelebration } from "./bingo-celebration";
+import { DrawControls } from "./draw-controls";
 
-export function BingoGame({ storageKey }: { storageKey?: string }) {
+export function BingoGame({
+  storageKey,
+  fullGame = false,
+}: {
+  storageKey?: string;
+  fullGame?: boolean;
+}) {
   const {
     collection,
     notice,
@@ -21,7 +28,9 @@ export function BingoGame({ storageKey }: { storageKey?: string }) {
     clearMarks,
     toggleAll,
     selectWinMode,
-  } = useBingo(storageKey);
+    drawNext,
+    resetDraw,
+  } = useBingo(storageKey, fullGame);
   const [manual, setManual] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [scanned, setScanned] = useState<string[]>([]);
@@ -39,7 +48,7 @@ export function BingoGame({ storageKey }: { storageKey?: string }) {
       {notice && (
         <p
           role="status"
-          className="mb-5 rounded-xl bg-amber-100 p-4 text-sm text-amber-950"
+          className="mb-5 rounded-xl bg-amber-100 p-4 text-sm text-amber-950 dark:bg-amber-950/60 dark:text-amber-200"
         >
           {notice}
         </p>
@@ -92,7 +101,18 @@ export function BingoGame({ storageKey }: { storageKey?: string }) {
           </div>
         )}
       </div>
-      <NumberBoard collection={collection} onToggle={toggleAll} />
+      {fullGame && (
+        <DrawControls
+          drawn={collection.drawn ?? []}
+          onDraw={drawNext}
+          onReset={resetDraw}
+        />
+      )}
+      <NumberBoard
+        collection={collection}
+        onToggle={toggleAll}
+        drawn={fullGame ? collection.drawn : undefined}
+      />
       <div className="mb-4 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <h2 className="text-xl font-bold">
           Mis cartones{" "}
@@ -102,24 +122,28 @@ export function BingoGame({ storageKey }: { storageKey?: string }) {
         </h2>
 
         <p className="text-xs text-muted-foreground">
-          Pulsa un número para marcarlo o desmarcarlo.
+          {fullGame
+            ? "Los cartones se marcan con los números del sorteo."
+            : "Pulsa un número para marcarlo o desmarcarlo."}
         </p>
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          className="shrink-0"
-          disabled={
-            !collection.cards.some(({ game }) => game.marked.length > 0)
-          }
-          onClick={() => {
-            clearMarks();
-            setMessage("Se desmarcaron todos los cartones.");
-          }}
-        >
-          <RotateCcw aria-hidden="true" /> Desmarcar todos
-        </Button>
+        {!fullGame && (
+          <Button
+            type="button"
+            variant="outline"
+            className="shrink-0"
+            disabled={
+              !collection.cards.some(({ game }) => game.marked.length > 0)
+            }
+            onClick={() => {
+              clearMarks();
+              setMessage("Se desmarcaron todos los cartones.");
+            }}
+          >
+            <RotateCcw aria-hidden="true" /> Desmarcar todos
+          </Button>
+        )}
         <div
           className="relative"
           onKeyDown={(event) => {
@@ -188,6 +212,7 @@ export function BingoGame({ storageKey }: { storageKey?: string }) {
             label={`Cartón ${index + 1}`}
             game={game}
             winners={winningCells(game, winModes)}
+            readOnly={fullGame}
             onToggle={(number) => toggle(id, number)}
             onRemove={() => {
               remove(id);

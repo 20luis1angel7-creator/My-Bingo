@@ -39,7 +39,7 @@ export function BingoCardPreview() {
     >
       <div
         aria-hidden="true"
-        className="absolute inset-x-0 inset-y-5 rounded-[48%] bg-[#ede9fa]"
+        className="absolute inset-x-0 inset-y-5 rounded-[48%] bg-[#ede9fa] dark:bg-secondary"
       />
       <div
         aria-hidden="true"
@@ -55,7 +55,7 @@ export function BingoCardPreview() {
       />
       <div
         aria-hidden="true"
-        className="relative w-[77%] max-w-[335px] -rotate-6 rounded-[20px] border border-white bg-white p-4 shadow-[0_20px_60px_-20px_#67549d55] sm:p-5"
+        className="relative w-[77%] max-w-[335px] -rotate-6 rounded-[20px] border border-border bg-card p-4 shadow-[0_20px_60px_-20px_#67549d55] sm:p-5"
       >
         <div className="mb-4 flex items-center justify-between gap-2">
           <span className="text-[9px] font-bold tracking-[0.15em] text-primary">
@@ -69,7 +69,7 @@ export function BingoCardPreview() {
           {"BINGO".split("").map((letter) => (
             <span
               key={letter}
-              className="flex aspect-square items-center justify-center rounded-lg bg-primary text-xl font-extrabold text-white sm:text-2xl"
+              className="flex aspect-square items-center justify-center rounded-lg bg-primary text-xl font-extrabold text-primary-foreground sm:text-2xl"
             >
               {letter}
             </span>
@@ -78,9 +78,9 @@ export function BingoCardPreview() {
             <span
               key={index}
               className={cn(
-                "flex aspect-square items-center justify-center rounded-lg bg-[#f5f3fa] text-base font-bold text-[#384059] sm:text-xl",
+                "flex aspect-square items-center justify-center rounded-lg bg-muted text-base font-bold text-foreground sm:text-xl",
                 highlightedPositions.includes(index) &&
-                  "bg-[#e8e0ff] text-primary",
+                  "bg-[#e8e0ff] text-primary dark:bg-secondary",
                 number === null && "bg-[#ffd56b] text-[#735400]",
               )}
             >
@@ -98,7 +98,7 @@ export function BingoCardPreview() {
       </div>
       <div
         aria-hidden="true"
-        className="absolute bottom-1 right-1 flex rotate-3 items-center gap-3 rounded-2xl border border-[#eee8da] bg-white px-4 py-3 shadow-lg shadow-[#38305412] sm:bottom-7"
+        className="absolute bottom-1 right-1 flex rotate-3 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-lg shadow-[#38305412] sm:bottom-7"
       >
         <span className="flex size-10 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
           <Trophy className="size-5" />

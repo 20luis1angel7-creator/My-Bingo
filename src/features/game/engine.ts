@@ -150,7 +150,53 @@ export type CardCollection = {
   cards: SavedCard[];
   winModes?: WinMode[];
   winModesVersion?: 1;
+  drawn?: number[];
 };
+
+function markDrawnNumbers(game: Game, called: ReadonlySet<number>): Game {
+  const marked = game.card.filter(
+    (number): number is number => number !== null && called.has(number),
+  );
+  return marked.length === game.marked.length &&
+    marked.every((number) => game.marked.includes(number))
+    ? game
+    : { ...game, marked };
+}
+
+export function applyDrawnNumbers(
+  collection: CardCollection,
+  drawn: number[],
+): CardCollection {
+  const called = new Set(drawn);
+  return {
+    ...collection,
+    drawn,
+    cards: collection.cards.map((entry) => {
+      const game = markDrawnNumbers(entry.game, called);
+      return game === entry.game ? entry : { ...entry, game };
+    }),
+  };
+}
+
+export function drawNextNumber(
+  collection: CardCollection,
+  random: number,
+): CardCollection {
+  if (
+    !collection.drawn ||
+    collection.drawn.length >= 75 ||
+    !Number.isFinite(random) ||
+    random < 0 ||
+    random >= 1
+  )
+    return collection;
+  const called = new Set(collection.drawn);
+  const remaining = Array.from({ length: 75 }, (_, i) => i + 1).filter(
+    (number) => !called.has(number),
+  );
+  const number = remaining[Math.floor(random * remaining.length)];
+  return applyDrawnNumbers(collection, [...collection.drawn, number]);
+}
 
 export function restoreCollection(value: unknown): CardCollection | null {
   if (
@@ -161,6 +207,16 @@ export function restoreCollection(value: unknown): CardCollection | null {
   ) {
     const collection = value as CardCollection;
     if (!Array.isArray(collection.cards)) return null;
+    if (
+      collection.drawn !== undefined &&
+      (!Array.isArray(collection.drawn) ||
+        collection.drawn.length > 75 ||
+        new Set(collection.drawn).size !== collection.drawn.length ||
+        collection.drawn.some(
+          (number) => !Number.isInteger(number) || number < 1 || number > 75,
+        ))
+    )
+      return null;
     if (
       collection.winModes !== undefined &&
       (!Array.isArray(collection.winModes) ||
@@ -198,7 +254,13 @@ export function addCard(
     !isGame(game)
   )
     return collection;
-  return { ...collection, cards: [...collection.cards, { id, game }] };
+  const markedGame = collection.drawn
+    ? markDrawnNumbers(game, new Set(collection.drawn))
+    : game;
+  return {
+    ...collection,
+    cards: [...collection.cards, { id, game: markedGame }],
+  };
 }
 
 export function removeCard(

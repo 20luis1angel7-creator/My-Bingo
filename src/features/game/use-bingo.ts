@@ -6,6 +6,8 @@ import {
   DEFAULT_WIN_MODES,
   normalizeWinModes,
   selectWinMode,
+  applyDrawnNumbers,
+  drawNextNumber,
   addCard,
   removeCard,
   toggleCardNumber,
@@ -33,6 +35,8 @@ type Action =
   | { type: "add"; game: Game; id: string }
   | { type: "remove"; id: string }
   | { type: "clear-marks" }
+  | { type: "draw-next"; random: number }
+  | { type: "reset-draw" }
   | { type: "win-mode"; mode: WinMode; checked: boolean }
   | { type: "toggle-all"; number: number }
   | { type: "notice"; notice: string }
@@ -42,6 +46,20 @@ function reducer(state: State, action: Action): State {
   if (action.type === "load")
     return { collection: action.collection, notice: action.notice };
   if (!state.collection) return state;
+  if (action.type === "draw-next")
+    return {
+      ...state,
+      collection: drawNextNumber(state.collection, action.random),
+    };
+  if (action.type === "reset-draw")
+    return state.collection.drawn
+      ? { ...state, collection: applyDrawnNumbers(state.collection, []) }
+      : state;
+  if (
+    state.collection.drawn &&
+    ["clear-marks", "toggle-all", "toggle"].includes(action.type)
+  )
+    return state;
   if (action.type === "win-mode")
     return {
       ...state,
@@ -84,7 +102,7 @@ function reducer(state: State, action: Action): State {
   };
 }
 
-export function useBingo(storageKey = STORAGE_KEY) {
+export function useBingo(storageKey = STORAGE_KEY, fullGame = false) {
   const [state, dispatch] = useReducer(reducer, {
     collection: null,
     notice: "",
@@ -117,8 +135,10 @@ export function useBingo(storageKey = STORAGE_KEY) {
           : [...(collection.winModes ?? []), ...DEFAULT_WIN_MODES],
       ),
     };
+    if (fullGame)
+      collection = applyDrawnNumbers(collection, collection.drawn ?? []);
     dispatch({ type: "load", collection, notice });
-  }, [storageKey]);
+  }, [storageKey, fullGame]);
 
   useEffect(() => {
     if (!state.collection) return;
@@ -142,6 +162,8 @@ export function useBingo(storageKey = STORAGE_KEY) {
     remove: (id: string) => dispatch({ type: "remove", id }),
     toggleAll: (number: number) => dispatch({ type: "toggle-all", number }),
     clearMarks: () => dispatch({ type: "clear-marks" }),
+    drawNext: () => dispatch({ type: "draw-next", random: Math.random() }),
+    resetDraw: () => dispatch({ type: "reset-draw" }),
     selectWinMode: (mode: WinMode, checked: boolean) =>
       dispatch({ type: "win-mode", mode, checked }),
   };
