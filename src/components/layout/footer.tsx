@@ -1,7 +1,5 @@
-import Link from "next/link";
 import { Heart } from "lucide-react";
 import { Brand } from "@/components/layout/brand";
-import { navigationItems } from "@/lib/constants/navigation";
 
 export function Footer() {
   return (
@@ -13,20 +11,6 @@ export function Footer() {
             Tu cartón de bingo, siempre contigo.
           </p>
         </div>
-        <nav
-          aria-label="Navegación del pie de página"
-          className="flex flex-wrap gap-x-6 gap-y-1"
-        >
-          {navigationItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="min-h-11 text-sm text-muted-foreground transition-colors hover:text-primary"
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
       </div>
       <div className="mt-8 flex flex-col justify-between gap-3 border-t border-border/70 pt-5 text-xs text-muted-foreground sm:flex-row">
         <p>Bingo Web · Tu bingo de bolsillo</p>
