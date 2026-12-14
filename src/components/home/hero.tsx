@@ -1,12 +1,5 @@
 import Link from "next/link";
-import {
-  ArrowRight,
-  ScanLine,
-  Sparkles,
-  Smartphone,
-  Check,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowRight, Sparkles, Smartphone, Check } from "lucide-react";
 import { BingoCardPreview } from "@/components/home/bingo-card-preview";
 
 export function Hero() {
@@ -45,15 +38,6 @@ export function Hero() {
           >
             Comenzar <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
-          <Button
-            type="button"
-            size="lg"
-            variant="outline"
-            disabled
-            className="h-12 bg-card px-6"
-          >
-            <ScanLine aria-hidden="true" /> Escanear · Próximamente
-          </Button>
         </div>
         <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
