@@ -119,61 +119,65 @@ export function ReviewsSection() {
           </p>
         )}
       </div>
-      <div className="grid items-start gap-8 lg:grid-cols-2">
+      <div className="space-y-8">
         <form
           onSubmit={submit}
           className="space-y-5 rounded-2xl border bg-card p-5 sm:p-6"
           aria-label="Dejar una opinión"
         >
-          <label className="block text-sm font-semibold">
-            Nombre o usuario{" "}
-            <span className="font-normal text-muted-foreground">
-              (opcional)
-            </span>
-            <input
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              maxLength={REVIEW_LIMITS.name}
-              disabled={sending}
-              autoComplete="nickname"
-              placeholder="Si lo dejas vacío, aparecerás como Anónimo"
-              className="mt-2 block h-11 w-full rounded-lg border bg-background px-3 font-normal"
-            />
-          </label>
-          <fieldset disabled={sending}>
-            <legend className="mb-2 text-sm font-semibold">
-              Tu calificación
-            </legend>
-            <div className="flex gap-1">
-              {STARS.map((value) => (
-                <label
-                  key={value}
-                  className="relative flex size-11 cursor-pointer items-center justify-center rounded-lg has-focus-visible:outline-2 has-focus-visible:outline-primary"
-                >
-                  <input
-                    className="peer sr-only"
-                    type="radio"
-                    name="review-rating"
-                    value={value}
-                    checked={rating === value}
-                    onChange={() => setRating(value)}
-                    required
-                    aria-label={`${value} ${value === 1 ? "estrella" : "estrellas"} de 5`}
-                  />
-                  <Star
-                    aria-hidden="true"
-                    className={`size-8 ${value <= rating ? "fill-amber-400 text-amber-500" : "text-muted-foreground"}`}
-                  />
-                </label>
-              ))}
-            </div>
-            <p
-              className="mt-1 text-xs text-muted-foreground"
-              aria-live="polite"
-            >
-              {rating ? `${rating} de 5 estrellas` : "Selecciona las estrellas"}
-            </p>
-          </fieldset>
+          <div className="space-y-5">
+            <label className="block min-w-0 text-sm font-semibold md:w-[calc(50%-1rem)]">
+              Nombre o usuario{" "}
+              <span className="font-normal text-muted-foreground">
+                (opcional)
+              </span>
+              <input
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                maxLength={REVIEW_LIMITS.name}
+                disabled={sending}
+                autoComplete="nickname"
+                placeholder="Si lo dejas vacío, aparecerás como Anónimo"
+                className="mt-2 block h-11 w-full rounded-lg border bg-background px-3 font-normal"
+              />
+            </label>
+            <fieldset disabled={sending} className="min-w-0">
+              <legend className="mb-2 text-sm font-semibold">
+                Tu calificación
+              </legend>
+              <div className="flex gap-1">
+                {STARS.map((value) => (
+                  <label
+                    key={value}
+                    className="relative flex size-11 cursor-pointer items-center justify-center rounded-lg has-focus-visible:outline-2 has-focus-visible:outline-primary"
+                  >
+                    <input
+                      className="peer sr-only"
+                      type="radio"
+                      name="review-rating"
+                      value={value}
+                      checked={rating === value}
+                      onChange={() => setRating(value)}
+                      required
+                      aria-label={`${value} ${value === 1 ? "estrella" : "estrellas"} de 5`}
+                    />
+                    <Star
+                      aria-hidden="true"
+                      className={`size-8 ${value <= rating ? "fill-amber-400 text-amber-500" : "text-muted-foreground"}`}
+                    />
+                  </label>
+                ))}
+              </div>
+              <p
+                className="mt-1 text-xs text-muted-foreground"
+                aria-live="polite"
+              >
+                {rating
+                  ? `${rating} de 5 estrellas`
+                  : "Selecciona las estrellas"}
+              </p>
+            </fieldset>
+          </div>
           <label className="block text-sm font-semibold">
             Comentario
             <textarea
@@ -198,9 +202,11 @@ export function ReviewsSection() {
           <p role="status" className="text-sm text-primary">
             {message}
           </p>
-          <Button type="submit" disabled={sending} className="h-11">
-            {sending ? "Publicando…" : "Publicar comentario"}
-          </Button>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={sending} className="h-11">
+              {sending ? "Publicando…" : "Publicar comentario"}
+            </Button>
+          </div>
         </form>
         <div aria-busy={list.loading}>
           <h3 className="mb-4 text-lg font-bold">Comentarios</h3>
