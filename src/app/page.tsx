@@ -4,6 +4,7 @@ import { Hero } from "@/components/home/hero";
 import { FeaturesSection } from "@/components/home/features-section";
 import { HowItWorks } from "@/components/home/how-it-works";
 import { CtaSection } from "@/components/home/cta-section";
+import { ReviewsSection } from "@/components/home/reviews-section";
 
 export default function Home() {
   return (
@@ -14,6 +15,7 @@ export default function Home() {
         <FeaturesSection />
         <HowItWorks />
         <CtaSection />
+        <ReviewsSection />
       </main>
       <Footer />
     </>
