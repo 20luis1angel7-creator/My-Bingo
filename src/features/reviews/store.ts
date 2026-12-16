@@ -16,6 +16,24 @@ import {
   type ReviewPage,
 } from "./model";
 
+type StoredReview = ReviewInput & {
+  id: string;
+  createdAt: string;
+  ownerHash?: string;
+};
+const ID_PATTERN =
+  /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+const mutations = new Map<string, Promise<void>>();
+
+export class ReviewStoreError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message);
+  }
+}
+
 // Keep server reviews independent from browser-based rooms and game data.
 function directory() {
   return path.join(
@@ -24,59 +42,161 @@ function directory() {
   );
 }
 
-export async function saveReview(input: ReviewInput): Promise<Review> {
-  const checked = validateReview(input);
-  if (typeof checked === "string") throw new Error(checked);
-  const review: Review = {
-    ...checked,
-    id: randomUUID(),
-    createdAt: new Date().toISOString(),
+function publicReview(review: StoredReview, ownerHash?: string): Review {
+  return {
+    name: review.name,
+    comment: review.comment,
+    rating: review.rating,
+    id: review.id,
+    createdAt: review.createdAt,
+    canManage: !!ownerHash && review.ownerHash === ownerHash,
   };
+}
+
+function checkedInput(input: ReviewInput) {
+  const checked = validateReview(input);
+  if (typeof checked === "string") throw new ReviewStoreError(checked, 400);
+  return checked;
+}
+
+async function persist(review: StoredReview) {
   const dir = directory();
   await mkdir(dir, { recursive: true });
-  const temporary = path.join(dir, `.${review.id}.tmp`);
+  const temporary = path.join(dir, `.${randomUUID()}.tmp`);
   try {
     await writeFile(temporary, JSON.stringify(review), {
       flag: "wx",
       mode: 0o600,
     });
-    // Readers only see complete files; simultaneous submissions cannot overwrite one another.
     await rename(temporary, path.join(dir, `${review.id}.json`));
   } catch (error) {
     await unlink(temporary).catch(() => {});
     throw error;
   }
-  return review;
 }
 
-export async function listReviews(requestedPage: number): Promise<ReviewPage> {
+async function readReview(id: string): Promise<StoredReview> {
+  if (!ID_PATTERN.test(id))
+    throw new ReviewStoreError("Comentario no válido.", 400);
+  let value: StoredReview;
+  try {
+    value = JSON.parse(
+      await readFile(path.join(directory(), `${id}.json`), "utf8"),
+    );
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT")
+      throw new ReviewStoreError("El comentario ya no existe.", 404);
+    throw error;
+  }
+  const checked = validateReview(value);
+  if (
+    typeof checked === "string" ||
+    value.id !== id ||
+    typeof value.createdAt !== "string" ||
+    !Number.isFinite(Date.parse(value.createdAt))
+  )
+    throw new Error("Invalid saved review");
+  return {
+    ...checked,
+    id,
+    createdAt: value.createdAt,
+    ...(typeof value.ownerHash === "string"
+      ? { ownerHash: value.ownerHash }
+      : {}),
+  };
+}
+
+// Serialize edits and deletions of the same review in this Node installation.
+async function changeReview<T>(
+  id: string,
+  ownerHash: string,
+  action: (review: StoredReview) => Promise<T>,
+): Promise<T> {
+  const task = (mutations.get(id) ?? Promise.resolve()).then(async () => {
+    const review = await readReview(id);
+    if (!ownerHash || review.ownerHash !== ownerHash)
+      throw new ReviewStoreError(
+        "Solo puedes modificar tus propios comentarios.",
+        403,
+      );
+    return action(review);
+  });
+  const finished = task.then(
+    () => {},
+    () => {},
+  );
+  mutations.set(id, finished);
+  try {
+    return await task;
+  } finally {
+    if (mutations.get(id) === finished) mutations.delete(id);
+  }
+}
+
+export async function saveReview(
+  input: ReviewInput,
+  ownerHash?: string,
+): Promise<Review> {
+  const review: StoredReview = {
+    ...checkedInput(input),
+    id: randomUUID(),
+    createdAt: new Date().toISOString(),
+    ...(ownerHash ? { ownerHash } : {}),
+  };
+  await persist(review);
+  return publicReview(review, ownerHash);
+}
+
+export async function updateReview(
+  id: string,
+  input: ReviewInput,
+  ownerHash: string,
+): Promise<Review> {
+  const checked = checkedInput(input);
+  return changeReview(id, ownerHash, async (review) => {
+    const updated = { ...review, ...checked };
+    await persist(updated);
+    return publicReview(updated, ownerHash);
+  });
+}
+
+export async function deleteReview(
+  id: string,
+  ownerHash: string,
+): Promise<void> {
+  return changeReview(id, ownerHash, async () => {
+    await unlink(path.join(directory(), `${id}.json`));
+  });
+}
+
+export async function listReviews(
+  requestedPage: number,
+  ownerHash?: string,
+): Promise<ReviewPage> {
   const dir = directory();
   await mkdir(dir, { recursive: true });
-  const names = (await readdir(dir)).filter((name) =>
-    /^[a-f0-9-]{36}\.json$/.test(name),
-  );
+  const ids = (await readdir(dir))
+    .filter(
+      (name) => name.endsWith(".json") && ID_PATTERN.test(name.slice(0, -5)),
+    )
+    .map((name) => name.slice(0, -5));
   const reviews: Review[] = [];
-  // Limit simultaneous disk reads rather than opening every file at once.
-  for (let offset = 0; offset < names.length; offset += 20) {
+  for (let offset = 0; offset < ids.length; offset += 20) {
     const batch = await Promise.all(
-      names.slice(offset, offset + 20).map(async (name) => {
-        const value: unknown = JSON.parse(
-          await readFile(path.join(dir, name), "utf8"),
-        );
-        const checked = validateReview(value);
-        const saved = value as Review;
-        if (
-          typeof checked === "string" ||
-          typeof saved.id !== "string" ||
-          `${saved.id}.json` !== name ||
-          typeof saved.createdAt !== "string" ||
-          !Number.isFinite(Date.parse(saved.createdAt))
-        )
-          throw new Error("Invalid saved review");
-        return { ...checked, id: saved.id, createdAt: saved.createdAt };
+      ids.slice(offset, offset + 20).map(async (id) => {
+        try {
+          return publicReview(await readReview(id), ownerHash);
+        } catch (error) {
+          // A review can be deleted between listing and reading its file.
+          if (error instanceof ReviewStoreError && error.status === 404)
+            return null;
+          throw error;
+        }
       }),
     );
-    reviews.push(...batch);
+    reviews.push(
+      ...batch.filter((review): review is Review => review !== null),
+    );
   }
   reviews.sort(
     (a, b) =>

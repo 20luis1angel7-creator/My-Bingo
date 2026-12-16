@@ -8,6 +8,7 @@ import { createContext, runInContext } from "node:vm";
 import ts from "typescript";
 import * as model from "../.test-build/reviews/model.js";
 import * as store from "../.test-build/reviews/store.js";
+import * as http from "../.test-build/reviews/http.js";
 
 let temporary;
 const previousDirectory = process.env.BINGO_DATA_DIR;
@@ -33,14 +34,15 @@ const context = createContext({
   Response,
   URL,
   TextDecoder,
-  require: (name) => (name.endsWith("/model") ? model : store),
+  require: (name) =>
+    name.endsWith("/model") ? model : name.endsWith("/http") ? http : store,
 });
 runInContext(source, context);
-const { GET, POST } = context.exports;
+const { GET, POST, PATCH, DELETE } = context.exports;
 
 function request(value, options = {}) {
   return new Request("http://localhost/api/reviews", {
-    method: "POST",
+    method: options.method ?? "POST",
     headers: {
       "Content-Type": "application/json",
       Origin: "http://localhost",
@@ -173,4 +175,146 @@ test("API reports unavailable persistence instead of pretending to save", async 
   } finally {
     process.env.BINGO_DATA_DIR = temporary;
   }
+});
+
+test("only the author's browser can edit and delete; public data never exposes ownership secrets", async () => {
+  const baseline = await store.listReviews(1);
+  const created = await POST(
+    request({ name: "Ana", comment: "Mi comentario", rating: 3 }),
+  );
+  const cookie = created.headers.get("set-cookie").split(";")[0];
+  assert.match(created.headers.get("set-cookie"), /HttpOnly/);
+  const original = await created.json();
+  assert.equal(original.canManage, true);
+  assert.equal(original.ownerHash, undefined);
+  const publicPage = await GET(new Request("http://localhost/api/reviews"));
+  const publicData = await publicPage.json();
+  assert.equal(
+    publicData.items.find((review) => review.id === original.id).canManage,
+    false,
+  );
+  assert.equal(JSON.stringify(publicData).includes("ownerHash"), false);
+  const ownPage = await GET(
+    new Request("http://localhost/api/reviews", {
+      headers: { Cookie: cookie },
+    }),
+  );
+  assert.equal(
+    (await ownPage.json()).items.find((review) => review.id === original.id)
+      .canManage,
+    true,
+  );
+  const edit = {
+    id: original.id,
+    name: "",
+    comment: "Comentario editado",
+    rating: 5,
+  };
+  assert.equal((await PATCH(request(edit, { method: "PATCH" }))).status, 403);
+  assert.equal(
+    (await DELETE(request({ id: original.id }, { method: "DELETE" }))).status,
+    403,
+  );
+  const edited = await PATCH(
+    request(edit, { method: "PATCH", headers: { Cookie: cookie } }),
+  );
+  assert.equal(edited.status, 200);
+  const updated = await edited.json();
+  assert.equal(updated.id, original.id);
+  assert.equal(updated.createdAt, original.createdAt);
+  assert.equal(updated.name, "");
+  assert.equal(updated.comment, "Comentario editado");
+  assert.equal(updated.rating, 5);
+  const summary = await store.listReviews(1);
+  assert.equal(summary.total, baseline.total + 1);
+  assert.equal(
+    summary.average,
+    (baseline.average * baseline.total + 5) / summary.total,
+  );
+  assert.equal(
+    (
+      await PATCH(
+        request(
+          { ...edit, rating: 6 },
+          { method: "PATCH", headers: { Cookie: cookie } },
+        ),
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await DELETE(
+        request(
+          { id: "../invalid" },
+          { method: "DELETE", headers: { Cookie: cookie } },
+        ),
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await DELETE(
+        request(
+          { id: original.id },
+          { method: "DELETE", headers: { Cookie: cookie } },
+        ),
+      )
+    ).status,
+    200,
+  );
+  assert.equal((await store.listReviews(1)).total, baseline.total);
+  assert.equal(
+    (
+      await PATCH(
+        request(edit, { method: "PATCH", headers: { Cookie: cookie } }),
+      )
+    ).status,
+    404,
+  );
+});
+
+test("legacy reviews remain visible and a concurrent edit cannot resurrect a deleted review", async () => {
+  const legacy = await store.saveReview({
+    name: "Antes",
+    comment: "Antiguo",
+    rating: 2,
+  });
+  await assert.rejects(
+    store.updateReview(
+      legacy.id,
+      { name: "Otro", comment: "No autorizado", rating: 1 },
+      "new-owner",
+    ),
+    { status: 403 },
+  );
+  const owned = await store.saveReview(
+    { name: "", comment: "Nuevo", rating: 5 },
+    "owner",
+  );
+  const results = await Promise.allSettled([
+    store.deleteReview(owned.id, "owner"),
+    store.updateReview(
+      owned.id,
+      { name: "", comment: "No debe volver", rating: 1 },
+      "owner",
+    ),
+  ]);
+  assert.equal(results[0].status, "fulfilled");
+  assert.equal(results[1].status, "rejected");
+  assert.equal(results[1].reason.status, 404);
+  const pages = await store.listReviews(1);
+  const all = (
+    await Promise.all(
+      Array.from({ length: pages.pages }, (_, index) =>
+        store.listReviews(index + 1),
+      ),
+    )
+  ).flatMap((page) => page.items);
+  assert.ok(all.some((review) => review.id === legacy.id));
+  assert.equal(
+    all.some((review) => review.id === owned.id),
+    false,
+  );
 });

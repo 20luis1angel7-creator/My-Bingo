@@ -1,9 +1,11 @@
 import { Heart } from "lucide-react";
 import { Brand } from "@/components/layout/brand";
 
-export function Footer() {
+export function Footer({ compact = false }: { compact?: boolean }) {
   return (
-    <footer className="page-container mt-16 border-t border-border py-9">
+    <footer
+      className={`page-container border-t border-border py-9 ${compact ? "mt-0" : "mt-16"}`}
+    >
       <div className="flex flex-col justify-between gap-7 md:flex-row md:items-center">
         <div>
           <Brand footer />

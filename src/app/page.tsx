@@ -17,7 +17,7 @@ export default function Home() {
         <CtaSection />
         <ReviewsSection />
       </main>
-      <Footer />
+      <Footer compact />
     </>
   );
 }

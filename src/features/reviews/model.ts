@@ -1,7 +1,11 @@
 export const REVIEW_LIMITS = { name: 60, comment: 1000, pageSize: 5 } as const;
 
 export type ReviewInput = { name: string; comment: string; rating: number };
-export type Review = ReviewInput & { id: string; createdAt: string };
+export type Review = ReviewInput & {
+  id: string;
+  createdAt: string;
+  canManage?: boolean;
+};
 export type ReviewPage = {
   items: Review[];
   total: number;

@@ -85,8 +85,10 @@ La selección se endereza mediante corrección de perspectiva antes de reconocer
 
 ## Comentarios y calificaciones
 
-Inicio incluye reseñas con nombre opcional (se muestra **Anónimo** cuando se omite), comentario obligatorio y calificación de 1 a 5 estrellas. Se publican mediante `GET/POST /api/reviews`, con validación en el cliente y en el servidor. La lista muestra cinco reseñas por página y la media de todas las calificaciones, sin datos de ejemplo.
+Inicio incluye reseñas con nombre opcional (se muestra **Anónimo** cuando se omite), comentario obligatorio y calificación de 1 a 5 estrellas. Se publican mediante `GET/POST/PATCH/DELETE /api/reviews`, con validación en el cliente y en el servidor. La lista muestra cinco reseñas por página y la media de todas las calificaciones, sin datos de ejemplo.
 
 Las reseñas se guardan en el servidor, separadas de los cartones del navegador. Por defecto se almacenan en `.data/reviews/`, ignorada por Git. Para producción, configura `BINGO_DATA_DIR` con la ruta de un volumen persistente con permisos de escritura y realiza copias de seguridad. Cada envío se escribe en un archivo independiente y se publica con un renombrado atómico para evitar sobrescrituras entre envíos simultáneos.
 
 Este almacenamiento está pensado para una instalación pequeña de Node.js con disco persistente. En alojamientos sin disco persistente o con varias instancias que no comparten el mismo volumen, se necesita sustituir `src/features/reviews/store.ts` por un repositorio con base de datos compartida. Un fallo de almacenamiento devuelve un error y conserva el texto del formulario para reintentar.
+
+El lápiz permite editar nombre, texto y estrellas desde el formulario; la papelera pide confirmar el borrado. Los comentarios nuevos se asocian al navegador mediante una cookie HttpOnly de un año; el servidor guarda solo su hash y no lo incluye en los datos públicos. Si se borra la cookie o cambia el navegador, se pierde esa capacidad de edición. Los comentarios anteriores a esta identificación siguen visibles, pero no se les atribuye un autor automáticamente. La edición conserva la fecha original y la eliminación actualiza el total, el promedio y la paginación.
