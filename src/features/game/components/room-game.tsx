@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useReducer } from "react";
 import { readRooms, roomStorageKey, type Room } from "../rooms";
 import { BingoGame } from "./bingo-game";
+import { SharedRoomGame } from "../../multiplayer/shared-room-game";
 
 export function RoomGame({ id }: { id: string }) {
   const [state, load] = useReducer(
@@ -30,6 +31,10 @@ export function RoomGame({ id }: { id: string }) {
         </Link>
       </p>
     );
+  if (state.room.sharedId)
+    return (
+      <SharedRoomGame key={state.room.sharedId} id={state.room.sharedId} />
+    );
   return (
     <>
       <h1 className="mt-4 break-words text-3xl font-extrabold">
@@ -44,6 +49,7 @@ export function RoomGame({ id }: { id: string }) {
         key={id}
         storageKey={roomStorageKey(id)}
         fullGame={state.room.mode === "full"}
+        room={state.room}
       />
     </>
   );

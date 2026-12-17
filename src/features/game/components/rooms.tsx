@@ -108,7 +108,13 @@ export function Rooms() {
               </Button>
             </div>
             <Link
-              href={room.id === MAIN_ROOM.id ? "/jugar" : `/jugar/${room.id}`}
+              href={
+                room.sharedId
+                  ? `/compartir/${room.sharedId}`
+                  : room.id === MAIN_ROOM.id
+                    ? "/jugar"
+                    : `/jugar/${room.id}`
+              }
               className="block rounded-lg focus-visible:outline-2 focus-visible:outline-primary"
             >
               <h2 className="break-words text-xl font-bold">{room.name}</h2>

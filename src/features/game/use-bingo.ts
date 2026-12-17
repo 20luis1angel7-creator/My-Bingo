@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useReducer } from "react";
+import { useEffect, useReducer, useRef } from "react";
+import type { SharedRoom } from "../multiplayer/model";
 import {
   createGame,
   DEFAULT_WIN_MODES,
@@ -29,9 +30,20 @@ function cardId() {
   );
 }
 
-type State = { collection: CardCollection | null; notice: string };
+type RemoteDraw = Pick<SharedRoom, "drawn" | "winModes" | "version">;
+type State = {
+  collection: CardCollection | null;
+  notice: string;
+  remoteVersion?: number;
+};
 type Action =
-  | { type: "load"; collection: CardCollection; notice: string }
+  | {
+      type: "load";
+      collection: CardCollection;
+      notice: string;
+      remoteVersion?: number;
+    }
+  | { type: "sync"; remote: RemoteDraw }
   | { type: "add"; game: Game; id: string }
   | { type: "remove"; id: string }
   | { type: "clear-marks" }
@@ -44,8 +56,38 @@ type Action =
 function reducer(state: State, action: Action): State {
   if (action.type === "notice") return { ...state, notice: action.notice };
   if (action.type === "load")
-    return { collection: action.collection, notice: action.notice };
+    return {
+      collection: action.collection,
+      notice: action.notice,
+      remoteVersion: action.remoteVersion,
+    };
   if (!state.collection) return state;
+  if (action.type === "sync") {
+    if (
+      state.remoteVersion !== undefined &&
+      action.remote.version <= state.remoteVersion
+    )
+      return state;
+    const { drawn, winModes, version } = action.remote;
+    const current = state.collection;
+    if (
+      current.drawn?.length === drawn.length &&
+      current.drawn.every((number, index) => number === drawn[index]) &&
+      current.winModes?.length === winModes.length &&
+      current.winModes.every((mode, index) => mode === winModes[index])
+    )
+      return { ...state, remoteVersion: version };
+    return {
+      ...state,
+      remoteVersion: version,
+      collection: { ...applyDrawnNumbers(state.collection, drawn), winModes },
+    };
+  }
+  if (
+    state.remoteVersion !== undefined &&
+    ["draw-next", "reset-draw", "win-mode"].includes(action.type)
+  )
+    return state;
   if (action.type === "draw-next")
     return {
       ...state,
@@ -102,7 +144,12 @@ function reducer(state: State, action: Action): State {
   };
 }
 
-export function useBingo(storageKey = STORAGE_KEY, fullGame = false) {
+export function useBingo(
+  storageKey = STORAGE_KEY,
+  fullGame = false,
+  remote?: RemoteDraw,
+) {
+  const initialRemote = useRef(remote);
   const [state, dispatch] = useReducer(reducer, {
     collection: null,
     notice: "",
@@ -137,8 +184,24 @@ export function useBingo(storageKey = STORAGE_KEY, fullGame = false) {
     };
     if (fullGame)
       collection = applyDrawnNumbers(collection, collection.drawn ?? []);
-    dispatch({ type: "load", collection, notice });
+    const shared = initialRemote.current;
+    if (shared)
+      collection = {
+        ...applyDrawnNumbers(collection, shared.drawn),
+        winModes: shared.winModes,
+      };
+    dispatch({
+      type: "load",
+      collection,
+      notice,
+      remoteVersion: shared?.version,
+    });
   }, [storageKey, fullGame]);
+
+  const loaded = state.collection !== null;
+  useEffect(() => {
+    if (loaded && remote) dispatch({ type: "sync", remote });
+  }, [loaded, remote]);
 
   useEffect(() => {
     if (!state.collection) return;

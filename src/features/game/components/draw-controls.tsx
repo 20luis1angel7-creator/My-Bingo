@@ -11,10 +11,14 @@ export function DrawControls({
   drawn,
   onDraw,
   onReset,
+  canManage = true,
+  busy = false,
 }: {
   drawn: number[];
   onDraw: () => void;
   onReset: () => void;
+  canManage?: boolean;
+  busy?: boolean;
 }) {
   const [confirmReset, setConfirmReset] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -28,7 +32,9 @@ export function DrawControls({
       aria-labelledby="draw-title"
       className="mb-6 rounded-2xl border bg-card p-5 sm:p-6"
     >
-      <p className="eyebrow">ADMINISTRADOR · PARTIDA COMPLETA</p>
+      <p className="eyebrow">
+        {canManage ? "ADMINISTRADOR" : "JUGADOR"} · PARTIDA COMPLETA
+      </p>
       <h2 id="draw-title" className="mt-2 text-xl font-bold">
         Sorteo de números
       </h2>
@@ -48,27 +54,34 @@ export function DrawControls({
           <p className="mb-3 text-sm text-muted-foreground">
             {drawn.length} de 75 números sorteados. Sin repeticiones.
           </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              className="h-11"
-              disabled={drawn.length === 75}
-              onClick={onDraw}
-            >
-              <Dices aria-hidden="true" />
-              {drawn.length === 75 ? "Sorteo terminado" : "Sacar número"}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11"
-              disabled={!drawn.length}
-              onClick={() => setConfirmReset(true)}
-            >
-              <RotateCcw aria-hidden="true" />
-              Nueva partida
-            </Button>
-          </div>
+          {canManage ? (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                className="h-11"
+                disabled={busy || drawn.length === 75}
+                onClick={onDraw}
+              >
+                <Dices aria-hidden="true" />
+                {drawn.length === 75 ? "Sorteo terminado" : "Sacar número"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11"
+                disabled={busy || !drawn.length}
+                onClick={() => setConfirmReset(true)}
+              >
+                <RotateCcw aria-hidden="true" />
+                Nueva partida
+              </Button>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              El administrador controla el sorteo. Recibirás los números
+              automáticamente.
+            </p>
+          )}
         </div>
       </div>
       <p className="mt-4 text-sm text-muted-foreground">
@@ -105,7 +118,7 @@ export function DrawControls({
         className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border bg-background p-6 text-foreground shadow-xl backdrop:bg-black/50"
         onCancel={(event) => {
           event.preventDefault();
-          setConfirmReset(false);
+          if (!busy) setConfirmReset(false);
         }}
       >
         <h2 id="reset-draw-title" className="text-lg font-bold">
@@ -119,12 +132,14 @@ export function DrawControls({
             type="button"
             variant="outline"
             autoFocus
+            disabled={busy}
             onClick={() => setConfirmReset(false)}
           >
             No
           </Button>
           <Button
             type="button"
+            disabled={busy}
             onClick={() => {
               onReset();
               setConfirmReset(false);

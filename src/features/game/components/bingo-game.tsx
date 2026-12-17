@@ -11,13 +11,27 @@ import { NumberBoard } from "./number-board";
 import { CardScanner } from "./card-scanner";
 import { BingoCelebration } from "./bingo-celebration";
 import { DrawControls } from "./draw-controls";
+import { ShareRoomButton } from "../../multiplayer/share-room-button";
+import type { Room } from "../rooms";
+import type { SharedRoom } from "../../multiplayer/model";
+import type { WinMode } from "../engine";
 
 export function BingoGame({
   storageKey,
   fullGame = false,
+  room,
+  shared,
 }: {
   storageKey?: string;
   fullGame?: boolean;
+  room?: Room;
+  shared?: {
+    room: SharedRoom;
+    busy: boolean;
+    onDraw: () => void;
+    onReset: () => void;
+    onMode: (mode: WinMode, checked: boolean) => void;
+  };
 }) {
   const {
     collection,
@@ -30,11 +44,12 @@ export function BingoGame({
     selectWinMode,
     drawNext,
     resetDraw,
-  } = useBingo(storageKey, fullGame);
+  } = useBingo(storageKey, fullGame, shared?.room);
   const [manual, setManual] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [scanned, setScanned] = useState<string[]>([]);
   const [message, setMessage] = useState("");
+  const [sharing, setSharing] = useState(false);
   if (!collection)
     return (
       <p role="status" className="py-20 text-center text-muted-foreground">
@@ -101,11 +116,20 @@ export function BingoGame({
           </div>
         )}
       </div>
+      {fullGame && room && !shared && (
+        <ShareRoomButton
+          room={room}
+          collection={collection}
+          onBusyChange={setSharing}
+        />
+      )}
       {fullGame && (
         <DrawControls
           drawn={collection.drawn ?? []}
-          onDraw={drawNext}
-          onReset={resetDraw}
+          onDraw={shared?.onDraw ?? drawNext}
+          onReset={shared?.onReset ?? resetDraw}
+          canManage={shared ? shared.room.isHost : true}
+          busy={sharing || shared?.busy}
         />
       )}
       <NumberBoard
@@ -181,8 +205,15 @@ export function BingoGame({
                       type="checkbox"
                       className="size-4 accent-emerald-600"
                       checked={winModes.includes(mode)}
+                      disabled={
+                        sharing ||
+                        (shared ? !shared.room.isHost || shared.busy : false)
+                      }
                       onChange={(event) =>
-                        selectWinMode(mode, event.target.checked)
+                        (shared?.onMode ?? selectWinMode)(
+                          mode,
+                          event.target.checked,
+                        )
                       }
                     />
                     {label}

@@ -8,6 +8,7 @@ import {
   restoreRooms,
   roomStorageKey,
   createRoom,
+  rememberSharedRoom,
 } from "../.test-build/rooms.js";
 import { STORAGE_KEY } from "../.test-build/engine.js";
 
@@ -61,6 +62,17 @@ test("room creation stores isolated mode and collection, and rolls back a failed
       cards: [],
     });
     assert.equal(data.get(STORAGE_KEY), "existing cards");
+    const sharedId = "12345678-1234-1234-1234-123456789abc";
+    const originalCards = data.get(roomStorageKey(full.id));
+    const linked = rememberSharedRoom(sharedId, full.name, full.id);
+    assert.equal(linked.id, full.id);
+    assert.equal(
+      readRooms().find((room) => room.id === full.id).sharedId,
+      sharedId,
+    );
+    assert.equal(data.get(roomStorageKey(full.id)), originalCards);
+    assert.equal(rememberSharedRoom(sharedId, full.name).id, full.id);
+    assert.equal(readRooms().length, 3);
     assert.throws(() => createRoom(" ", "cards"));
     assert.throws(() => createRoom("Invalid", "unknown"));
     failRegistry = true;

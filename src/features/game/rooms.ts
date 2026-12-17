@@ -1,7 +1,12 @@
 import { STORAGE_KEY } from "./engine";
 
 export type RoomMode = "cards" | "full";
-export type Room = { id: string; name: string; mode?: RoomMode };
+export type Room = {
+  id: string;
+  name: string;
+  mode?: RoomMode;
+  sharedId?: string;
+};
 export const ROOM_MODES = [
   {
     value: "cards",
@@ -36,7 +41,13 @@ export function restoreRooms(value: unknown): Room[] | null {
       typeof room.name !== "string" ||
       !room.name.trim() ||
       room.name.length > 60 ||
-      (room.mode !== undefined && room.mode !== "cards" && room.mode !== "full")
+      (room.mode !== undefined &&
+        room.mode !== "cards" &&
+        room.mode !== "full") ||
+      (room.sharedId !== undefined &&
+        (typeof room.sharedId !== "string" ||
+          !/^[a-f0-9-]{36}$/.test(room.sharedId) ||
+          room.mode !== "full"))
     )
       return null;
     if (ids.has(room.id)) return null;
@@ -48,6 +59,7 @@ export function restoreRooms(value: unknown): Room[] | null {
             id: room.id,
             name: room.name.trim(),
             ...(room.mode ? { mode: room.mode } : {}),
+            ...(room.sharedId ? { sharedId: room.sharedId } : {}),
           },
     );
   }
@@ -111,4 +123,35 @@ export function deleteRoom(id: string): Room[] {
     throw error;
   }
   return rooms;
+}
+
+export function rememberSharedRoom(
+  sharedId: string,
+  name: string,
+  localId?: string,
+): Room {
+  if (!/^[a-f0-9-]{36}$/.test(sharedId) || !name.trim() || name.length > 60)
+    throw new Error("Invalid shared room");
+  const rooms = readRooms();
+  const existing = rooms.find((room) => room.sharedId === sharedId);
+  if (existing) return existing;
+  const original = localId
+    ? rooms.find((room) => room.id === localId && room.mode === "full")
+    : undefined;
+  if (localId && !original) throw new Error("Local room not found");
+  const room: Room = {
+    ...(original ?? { id: `online-${sharedId}` }),
+    name,
+    mode: "full",
+    sharedId,
+  };
+  localStorage.setItem(
+    ROOMS_KEY,
+    JSON.stringify(
+      original
+        ? rooms.map((entry) => (entry.id === original.id ? room : entry))
+        : [...rooms, room],
+    ),
+  );
+  return room;
 }
