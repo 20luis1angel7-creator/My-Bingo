@@ -12,15 +12,18 @@ export type SharedRoom = {
   round: number;
   drawn: number[];
   winModes: WinMode[];
-  players: { name: string; isHost: boolean }[];
+  players: { id?: string; name: string; isHost: boolean }[];
   isHost: boolean;
   joined: boolean;
+  removed: boolean;
 };
 export type SharedSeed = { name: string; drawn: number[]; winModes: WinMode[] };
 export type SharedCommand =
   | { action: "join"; name: string }
   | { action: "draw"; version: number }
   | { action: "reset"; version: number }
+  | { action: "rename-player"; version: number; playerId: string; name: string }
+  | { action: "remove-player"; version: number; playerId: string }
   | { action: "mode"; version: number; mode: WinMode; checked: boolean };
 
 export const SHARED_ID =
@@ -68,6 +71,30 @@ export function validateCommand(value: unknown): SharedCommand | null {
     return null;
   if (input.action === "draw" || input.action === "reset")
     return { action: input.action, version: input.version as number };
+  if (
+    (input.action === "rename-player" || input.action === "remove-player") &&
+    typeof input.playerId === "string" &&
+    /^[a-f0-9]{64}$/.test(input.playerId)
+  ) {
+    if (input.action === "remove-player")
+      return {
+        action: input.action,
+        version: input.version as number,
+        playerId: input.playerId,
+      };
+    if (
+      typeof input.name !== "string" ||
+      !input.name.trim() ||
+      input.name.trim().length > 40
+    )
+      return null;
+    return {
+      action: input.action,
+      version: input.version as number,
+      playerId: input.playerId,
+      name: input.name.trim(),
+    };
+  }
   if (
     input.action === "mode" &&
     WIN_MODE_OPTIONS.some(([mode]) => mode === input.mode) &&

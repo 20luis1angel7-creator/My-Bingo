@@ -270,3 +270,125 @@ test("host identity is stable across requests and private cookies are not part o
   const other = server.roomIdentity(request("/api/rooms"));
   assert.notEqual(other.hash, created.hash);
 });
+
+test("only the host can rename and remove players, with stable IDs and protected administrator", async () => {
+  let room = await server.createSharedRoom(
+    { name: "Usuarios", drawn: [1, 20], winModes: ["straight"] },
+    "owner-users",
+  );
+  room = await server.commandSharedRoom(room.id, "player-a", {
+    action: "join",
+    name: "Repetido",
+  });
+  room = await server.commandSharedRoom(room.id, "player-b", {
+    action: "join",
+    name: "Repetido",
+  });
+  const first = room.players[1];
+  const second = room.players[2];
+  assert.notEqual(first.id, second.id);
+  assert.notEqual(first.id, "player-a");
+  const rename = {
+    action: "rename-player",
+    playerId: first.id,
+    name: "Ana",
+    version: room.version,
+  };
+  await assert.rejects(server.commandSharedRoom(room.id, "player-b", rename), {
+    status: 403,
+  });
+  room = await server.commandSharedRoom(room.id, "owner-users", rename);
+  assert.equal(room.players[1].name, "Ana");
+  assert.equal(room.players[1].id, first.id);
+  assert.equal(room.players[2].name, "Repetido");
+  assert.deepEqual(room.drawn, [1, 20]);
+  assert.deepEqual(room.winModes, ["straight"]);
+  await assert.rejects(
+    server.commandSharedRoom(room.id, "owner-users", {
+      action: "remove-player",
+      playerId: room.players[0].id,
+      version: room.version,
+    }),
+    { status: 403 },
+  );
+  await assert.rejects(
+    server.commandSharedRoom(room.id, "player-b", {
+      action: "remove-player",
+      playerId: first.id,
+      version: room.version,
+    }),
+    { status: 403 },
+  );
+  room = await server.commandSharedRoom(room.id, "owner-users", {
+    action: "remove-player",
+    playerId: first.id,
+    version: room.version,
+  });
+  assert.equal(room.players.length, 2);
+  assert.equal(
+    room.players.some((player) => player.id === first.id),
+    false,
+  );
+  const removed = await server.getSharedRoom(room.id, "player-a");
+  assert.equal(removed.joined, false);
+  assert.equal(removed.removed, true);
+  const unaffected = await server.getSharedRoom(room.id, "player-b");
+  assert.equal(unaffected.joined, true);
+  assert.equal(unaffected.removed, false);
+  await assert.rejects(
+    server.commandSharedRoom(room.id, "player-a", {
+      action: "join",
+      name: "Volver",
+    }),
+    { status: 403 },
+  );
+  await assert.rejects(
+    server.commandSharedRoom(room.id, "owner-users", {
+      action: "rename-player",
+      playerId: second.id,
+      name: "Viejo",
+      version: room.version - 1,
+    }),
+    { status: 409 },
+  );
+  assert.equal(
+    model.validateCommand({
+      action: "rename-player",
+      version: room.version,
+      playerId: second.id,
+      name: " ",
+    }),
+    null,
+  );
+  assert.equal(
+    model.validateCommand({
+      action: "rename-player",
+      version: room.version,
+      playerId: second.id,
+      name: "x".repeat(41),
+    }),
+    null,
+  );
+  assert.equal(
+    model.validateCommand({
+      action: "remove-player",
+      version: room.version,
+      playerId: "../invalid",
+    }),
+    null,
+  );
+  assert.deepEqual(
+    model.validateCommand({
+      action: "rename-player",
+      version: room.version,
+      playerId: second.id,
+      name: " Juan ",
+    }),
+    {
+      action: "rename-player",
+      version: room.version,
+      playerId: second.id,
+      name: "Juan",
+    },
+  );
+});

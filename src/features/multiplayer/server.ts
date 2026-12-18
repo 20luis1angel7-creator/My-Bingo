@@ -9,9 +9,13 @@ import {
   type SharedSeed,
 } from "./model";
 
-type StoredRoom = Omit<SharedRoom, "isHost" | "joined" | "players"> & {
+type StoredRoom = Omit<
+  SharedRoom,
+  "isHost" | "joined" | "players" | "removed"
+> & {
   host: string;
   players: { hash: string; name: string }[];
+  removedPlayers?: string[];
 };
 const queues = new Map<string, Promise<void>>();
 export class RoomError extends Error {
@@ -109,6 +113,9 @@ export function roomFailure(error: unknown) {
   );
 }
 
+function playerId(roomId: string, hash: string) {
+  return createHash("sha256").update(`${roomId}:${hash}`).digest("hex");
+}
 function snapshot(room: StoredRoom, hash: string): SharedRoom {
   return {
     id: room.id,
@@ -118,11 +125,13 @@ function snapshot(room: StoredRoom, hash: string): SharedRoom {
     drawn: room.drawn,
     winModes: room.winModes,
     players: room.players.map((player) => ({
+      id: playerId(room.id, player.hash),
       name: player.name,
       isHost: player.hash === room.host,
     })),
     isHost: room.host === hash,
     joined: room.players.some((player) => player.hash === hash),
+    removed: room.removedPlayers?.includes(hash) ?? false,
   };
 }
 async function persist(room: StoredRoom) {
@@ -177,6 +186,8 @@ export async function commandSharedRoom(
   const task = (queues.get(id) ?? Promise.resolve()).then(async () => {
     const room = await read(id);
     if (command.action === "join") {
+      if (room.removedPlayers?.includes(hash))
+        throw new RoomError("El administrador te retiró de esta sala.", 403);
       if (room.players.some((player) => player.hash === hash))
         return snapshot(room, hash);
       if (room.players.length >= 100)
@@ -207,12 +218,29 @@ export async function commandSharedRoom(
       } else if (command.action === "reset") {
         room.drawn = [];
         room.round++;
-      } else
+      } else if (command.action === "mode")
         room.winModes = selectWinMode(
           room.winModes,
           command.mode,
           command.checked,
         );
+      else {
+        const target = room.players.find(
+          (player) => playerId(room.id, player.hash) === command.playerId,
+        );
+        if (!target)
+          throw new RoomError("Ese usuario ya no está en la sala.", 404);
+        if (command.action === "rename-player") target.name = command.name;
+        else {
+          if (target.hash === room.host)
+            throw new RoomError(
+              "No puedes eliminar al administrador de la sala.",
+              403,
+            );
+          room.players = room.players.filter((player) => player !== target);
+          room.removedPlayers = [...(room.removedPlayers ?? []), target.hash];
+        }
+      }
     }
     room.version++;
     await persist(room);

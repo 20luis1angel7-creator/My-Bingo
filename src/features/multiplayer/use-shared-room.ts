@@ -30,6 +30,7 @@ export function useSharedRoom(id: string) {
           next.room.version < state.room.version ||
           (next.room.version === state.room.version &&
             next.room.joined === state.room.joined &&
+            next.room.removed === state.room.removed &&
             next.room.isHost === state.room.isHost)
         )
           next = { ...next, room: state.room };
@@ -93,7 +94,8 @@ export function useSharedRoom(id: string) {
   }, [id, attempt]);
 
   async function command(
-    action: "join" | "draw" | "reset" | "mode",
+    action:
+      "join" | "draw" | "reset" | "mode" | "rename-player" | "remove-player",
     details: Record<string, unknown> = {},
   ) {
     if (inFlight.current || !state.room) return false;
@@ -142,6 +144,9 @@ export function useSharedRoom(id: string) {
     ...state,
     retry,
     join: (name: string) => command("join", { name }),
+    renamePlayer: (playerId: string, name: string) =>
+      command("rename-player", { playerId, name }),
+    removePlayer: (playerId: string) => command("remove-player", { playerId }),
     draw: () => {
       void command("draw");
     },

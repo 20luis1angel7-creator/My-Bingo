@@ -11,7 +11,8 @@ import { NumberBoard } from "./number-board";
 import { CardScanner } from "./card-scanner";
 import { BingoCelebration } from "./bingo-celebration";
 import { DrawControls } from "./draw-controls";
-import { ShareRoomButton } from "../../multiplayer/share-room-button";
+import { LocalRoomActions } from "../../multiplayer/local-room-actions";
+import { RoomActions } from "../../multiplayer/room-actions";
 import type { Room } from "../rooms";
 import type { SharedRoom } from "../../multiplayer/model";
 import type { WinMode } from "../engine";
@@ -31,6 +32,8 @@ export function BingoGame({
     onDraw: () => void;
     onReset: () => void;
     onMode: (mode: WinMode, checked: boolean) => void;
+    onRenamePlayer: (id: string, name: string) => Promise<boolean>;
+    onRemovePlayer: (id: string) => Promise<boolean>;
   };
 }) {
   const {
@@ -69,37 +72,59 @@ export function BingoGame({
         </p>
       )}
       <div className="mb-6">
-        <div className="mb-4 flex flex-wrap gap-2">
-          <CardScanner
-            onStatus={setMessage}
-            onRead={(card) => {
-              setScanned(card);
-              setManual(true);
-              setMessage("");
-            }}
-          />
-          <Button
-            className="h-11"
-            aria-expanded={manual}
-            aria-controls="manual-card"
-            onClick={() => {
-              setScanned([]);
-              setManual(!manual);
-            }}
-          >
-            <Plus aria-hidden="true" />{" "}
-            {manual ? "Cancelar ingreso" : "Añadir cartón manual"}
-          </Button>
-          <Button
-            className="h-11"
-            variant="outline"
-            onClick={() => {
-              add();
-              setMessage("Cartón aleatorio añadido.");
-            }}
-          >
-            <Plus aria-hidden="true" /> Añadir aleatorio
-          </Button>
+        <div className="mb-4 flex flex-wrap items-start gap-2">
+          <div className="flex flex-wrap gap-2">
+            <CardScanner
+              onStatus={setMessage}
+              onRead={(card) => {
+                setScanned(card);
+                setManual(true);
+                setMessage("");
+              }}
+            />
+            <Button
+              className="h-11"
+              aria-expanded={manual}
+              aria-controls="manual-card"
+              onClick={() => {
+                setScanned([]);
+                setManual(!manual);
+              }}
+            >
+              <Plus aria-hidden="true" />{" "}
+              {manual ? "Cancelar ingreso" : "Añadir cartón manual"}
+            </Button>
+            <Button
+              className="h-11"
+              variant="outline"
+              onClick={() => {
+                add();
+                setMessage("Cartón aleatorio añadido.");
+              }}
+            >
+              <Plus aria-hidden="true" /> Añadir aleatorio
+            </Button>
+          </div>
+          <div className="ml-auto">
+            {shared ? (
+              <RoomActions
+                players={shared.room.players}
+                managing={shared.room.isHost}
+                managementBusy={shared.busy}
+                onRenamePlayer={shared.onRenamePlayer}
+                onRemovePlayer={shared.onRemovePlayer}
+                getLink={() =>
+                  `${window.location.origin}/compartir/${shared.room.id}`
+                }
+              />
+            ) : room ? (
+              <LocalRoomActions
+                room={room}
+                collection={collection}
+                onBusyChange={setSharing}
+              />
+            ) : null}
+          </div>
         </div>
         {manual && (
           <div className="max-w-lg">
@@ -116,13 +141,6 @@ export function BingoGame({
           </div>
         )}
       </div>
-      {fullGame && room && !shared && (
-        <ShareRoomButton
-          room={room}
-          collection={collection}
-          onBusyChange={setSharing}
-        />
-      )}
       {fullGame && (
         <DrawControls
           drawn={collection.drawn ?? []}
